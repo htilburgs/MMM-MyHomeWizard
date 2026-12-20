@@ -261,3 +261,119 @@ Pick your color, copy and paste the HEX number. Example - #62FF00 = bright green
     --fa: "\f062";
     color: bisque;
 }
+
+/* Graphs - change the colors here */
+.mhw-graphs {
+     --mhw-import: #3987e5;      /* Electricity taken from the grid */
+     --mhw-export: #199e70;      /* Electricity injected into the grid */
+     --mhw-gas: #d95926;         /* Gas usage */
+     max-width: 100%;
+     font-size: 20px;
+     line-height: 25px;
+     text-align: left;
+}
+
+.mhw-graph {
+     margin-bottom: 20px;
+}
+
+.mhw-graph-head {
+     display: flex;
+     justify-content: space-between;
+     align-items: baseline;
+     flex-wrap: wrap;
+     color: darkgrey;
+     margin-bottom: 6px;
+}
+
+.mhw-graph-now {
+     margin-left: auto;
+     white-space: nowrap;
+}
+
+.mhw-graph-value {
+     font-size: 30px;
+     color: white;
+}
+
+.mhw-state {
+     margin-right: 12px;
+     padding: 2px 10px;
+     border-radius: 12px;
+     font-size: 16px;
+     color: white;
+}
+
+.mhw-state-import {
+     background: color-mix(in srgb, var(--mhw-import) 45%, black);
+}
+
+.mhw-state-export {
+     background: color-mix(in srgb, var(--mhw-export) 60%, black);
+}
+
+.mhw-svg {
+     display: block;
+     width: 100%;
+     height: auto;
+}
+
+.mhw-grid, .mhw-zero {
+     stroke: #2c2c2c;
+     stroke-width: 1;
+}
+
+.mhw-zero {
+     stroke: #777;
+}
+
+.mhw-axis, .mhw-empty {
+     fill: #999;
+     font-size: 13px;
+}
+
+.mhw-line {
+     fill: none;
+     stroke-width: 2;
+     stroke-linejoin: round;
+     stroke-linecap: round;
+}
+
+.mhw-area {
+     stroke: none;
+     opacity: 0.25;
+}
+
+.mhw-import .mhw-line { stroke: var(--mhw-import); }
+.mhw-export .mhw-line { stroke: var(--mhw-export); }
+.mhw-import .mhw-area, .mhw-dot-import { fill: var(--mhw-import); }
+.mhw-export .mhw-area, .mhw-dot-export { fill: var(--mhw-export); }
+.mhw-bar { fill: var(--mhw-gas); }
+
+.mhw-dot {
+     stroke: black;
+     stroke-width: 2;
+}
+
+.mhw-graph-legend {
+     display: flex;
+     gap: 16px;
+     font-size: 14px;
+     line-height: 20px;
+     color: #999;
+}
+
+.mhw-graph-span {
+     margin-left: auto;
+}
+
+.mhw-key {
+     display: inline-block;
+     width: 10px;
+     height: 10px;
+     margin-right: 6px;
+     border-radius: 2px;
+}
+
+.mhw-key-import { background: var(--mhw-import); }
+.mhw-key-export { background: var(--mhw-export); }

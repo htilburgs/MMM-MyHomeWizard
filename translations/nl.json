@@ -14,5 +14,11 @@
   "Delta": "Sinds laatste update",
   "Delta_Pwr": "Verschil Stroom",
   "Delta_Wtr": "Verschil Water",
-  "Delta_Gas": "Verschil Gas"
+  "Delta_Gas": "Verschil Gas",
+  "Graph_Power": "Huidig vermogen",
+  "Graph_Gas": "Gasverbruik",
+  "Graph_Import": "Afname",
+  "Graph_Export": "Injectie",
+  "Graph_Gas_Per_Hour": "m³ per uur",
+  "Graph_Collecting": "Gegevens verzamelen…"
 }

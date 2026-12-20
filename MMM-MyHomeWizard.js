@@ -18,7 +18,12 @@ Module.register('MMM-MyHomeWizard', {
         showLastUpdate: true,
         showDeltaPower: true,
         showDeltaGas: true,
-        showDeltaWater: true
+        showDeltaWater: true,
+        showPowerGraph: true,       // Live electricity graph (consumption / injection)
+        showGasGraph: true,         // Gas graph, usage per hour
+        powerGraphMinutes: 60,      // Time span of the electricity graph
+        gasGraphHours: 24,          // Time span of the gas graph
+        showDetails: false          // Show the P1 text rows (totals, deltas, voltage, wifi)
     },
 
     getStyles: () => ["MMM-MyHomeWizard.css"],
@@ -57,6 +62,7 @@ Module.register('MMM-MyHomeWizard', {
         this.lastUpdateDate = null;
         this.deltaP1 = null;
         this.deltaWM = null;
+        this.graph = null;
 
         this.scheduleUpdate();
     },
@@ -77,12 +83,12 @@ Module.register('MMM-MyHomeWizard', {
         if (this.updateIntervalId) clearInterval(this.updateIntervalId);
     },
 
-    formatNumber: function (number) {
-        const lang = this.config.language || 'en';
+    formatNumber: function (number, options) {
+        const lang = this.config.language || config?.language || 'en';
         try {
-            return new Intl.NumberFormat(lang).format(number);
+            return new Intl.NumberFormat(lang, options).format(number);
         } catch {
-            return new Intl.NumberFormat('en-GB').format(number);
+            return new Intl.NumberFormat('en-GB', options).format(number);
         }
     },
 
@@ -107,16 +113,18 @@ Module.register('MMM-MyHomeWizard', {
             return wrapper;
         }
 
+        if (this.config.P1_IP) this.addGraphs(wrapper, this.MHW_P1);
+
         const table = document.createElement("table");
         table.className = "small";
 
-        if (this.config.P1_IP) this.addPowerRows(table, this.MHW_P1);
+        if (this.config.P1_IP && this.config.showDetails) this.addPowerRows(table, this.MHW_P1);
         if (this.config.WM_IP) this.addWaterRows(table, this.MHW_WM);
 
         if (this.config.extraInfo) {
             this.addWiFiRows(
                 table,
-                this.config.P1_IP ? this.MHW_P1 : null,
+                this.config.P1_IP && this.config.showDetails ? this.MHW_P1 : null,
                 this.config.WM_IP ? this.MHW_WM : null
             );
         }
@@ -149,6 +157,200 @@ Module.register('MMM-MyHomeWizard', {
         cell.className = `normal ${className}`;
         cell.innerHTML = content;
         return cell;
+    },
+
+    addGraphs: function (wrapper, data) {
+        const showPower = this.config.showPowerGraph;
+        const showGas = this.config.showGas && this.config.showGasGraph && Number.isFinite(data.total_gas_m3);
+        if (!showPower && !showGas) return;
+
+        const container = document.createElement("div");
+        container.className = "mhw-graphs";
+        container.style.width = this.config.maxWidth;
+        if (showPower) container.appendChild(this.createPowerGraph(data));
+        if (showGas) container.appendChild(this.createGasGraph());
+        wrapper.appendChild(container);
+    },
+
+    createGraphBlock: function ({ type, icon, title, value, unit, state, legend, svg }) {
+        const block = document.createElement("div");
+        block.className = `mhw-graph mhw-graph-${type}`;
+        block.innerHTML = `
+            <div class="mhw-graph-head">
+                <span class="mhw-graph-title"><i class="fa-solid ${icon}"></i>&nbsp;${title}</span>
+                <span class="mhw-graph-now">${state || ""}<span class="mhw-graph-value">${value}</span> ${unit}</span>
+            </div>
+            ${svg}
+            <div class="mhw-graph-legend">${legend}</div>`;
+        return block;
+    },
+
+    createPowerGraph: function (data) {
+        const power = data.active_power_w;
+        const known = Number.isFinite(power);
+        const injecting = known && Math.round(power) < 0;
+        const minutes = this.getGraphSpan().minutes;
+
+        return this.createGraphBlock({
+            type: "power",
+            icon: "fa-bolt-lightning",
+            title: this.translate("Graph_Power"),
+            value: known ? this.formatNumber(Math.abs(Math.round(power))) : "–",
+            unit: "W",
+            state: !known ? "" : `<span class="mhw-state ${injecting ? "mhw-state-export" : "mhw-state-import"}">`
+                + `<i class="fa-solid ${injecting ? "fa-arrow-right-from-bracket" : "fa-arrow-right-to-bracket"}"></i>&nbsp;`
+                + `${this.translate(injecting ? "Graph_Export" : "Graph_Import")}</span>`,
+            legend: `<span><i class="mhw-key mhw-key-import"></i>${this.translate("Graph_Import")}</span>`
+                + `<span><i class="mhw-key mhw-key-export"></i>${this.translate("Graph_Export")}</span>`
+                + `<span class="mhw-graph-span">${minutes} min</span>`,
+            svg: this.drawPowerSvg(minutes * 60 * 1000)
+        });
+    },
+
+    createGasGraph: function () {
+        const rate = this.graph ? this.graph.gasRate : null;
+        const hours = this.getGraphSpan().hours;
+
+        return this.createGraphBlock({
+            type: "gas",
+            icon: "fa-fire",
+            title: this.translate("Graph_Gas"),
+            value: Number.isFinite(rate) ? this.formatNumber(rate, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–",
+            unit: "m³/h",
+            legend: `<span>${this.translate("Graph_Gas_Per_Hour")}</span><span class="mhw-graph-span">${hours} h</span>`,
+            svg: this.drawGasSvg(hours)
+        });
+    },
+
+    // Graph time spans from the config, limited to sane values
+    getGraphSpan: function () {
+        const clamp = (value, min, max, fallback) =>
+            Math.min(max, Math.max(min, Math.round(Number(value)) || fallback));
+        return {
+            minutes: clamp(this.config.powerGraphMinutes, 5, 1440, 60),
+            hours: clamp(this.config.gasGraphHours, 2, 168, 24)
+        };
+    },
+
+    // Plot area in pixels; the SVG scales along when the module is narrower
+    getGraphFrame: function () {
+        const maxWidth = String(this.config.maxWidth);
+        const width = /^\d+(px)?$/.test(maxWidth) ? Math.max(200, parseInt(maxWidth, 10)) : 500;
+        return { width, height: 150, left: 52, right: width - 8, top: 8, bottom: 126 };
+    },
+
+    // Round axis values that cover min..max, always including zero
+    getTicks: function (min, max, minRange) {
+        const low = Math.min(0, min);
+        const high = Math.max(low + minRange, max, 0);
+        const rough = (high - low) / 3;
+        const magnitude = Math.pow(10, Math.floor(Math.log10(rough)));
+        const step = [1, 2, 2.5, 5, 10].map(n => n * magnitude).find(n => n >= rough * 0.999);
+        const ticks = [];
+        for (let i = Math.floor(low / step + 1e-9); i <= Math.ceil(high / step - 1e-9); i++) ticks.push(i * step);
+        return ticks;
+    },
+
+    formatTime: function (time) {
+        const options = { hour: "2-digit", minute: "2-digit", hour12: config?.timeFormat === 12 };
+        try {
+            return new Date(time).toLocaleTimeString(config?.language || "en", options);
+        } catch {
+            return new Date(time).toLocaleTimeString("en-GB", options);
+        }
+    },
+
+    drawAxes: function (frame, ticks, y, format, timeLabels) {
+        const grid = ticks.map(tick => {
+            const zero = Math.abs(tick) < 1e-9;
+            return `<line class="${zero ? "mhw-zero" : "mhw-grid"}" x1="${frame.left}" x2="${frame.right}" y1="${y(tick)}" y2="${y(tick)}"/>`
+                + `<text class="mhw-axis" x="${frame.left - 8}" y="${y(tick) + 4}" text-anchor="end">${format(zero ? 0 : tick)}</text>`;
+        }).join("");
+        const times = timeLabels.map((label, i) => {
+            const x = frame.left + (frame.right - frame.left) * i / (timeLabels.length - 1);
+            const anchor = i === 0 ? "start" : i === timeLabels.length - 1 ? "end" : "middle";
+            return `<text class="mhw-axis" x="${x}" y="${frame.height - 4}" text-anchor="${anchor}">${label}</text>`;
+        }).join("");
+        return grid + times;
+    },
+
+    wrapSvg: function (frame, content, empty) {
+        const message = empty
+            ? `<text class="mhw-empty" x="${(frame.left + frame.right) / 2}" y="${(frame.top + frame.bottom) / 2 - 8}" text-anchor="middle">${this.translate("Graph_Collecting")}</text>`
+            : "";
+        return `<svg class="mhw-svg" viewBox="0 0 ${frame.width} ${frame.height}" xmlns="http://www.w3.org/2000/svg">${content}${message}</svg>`;
+    },
+
+    drawPowerSvg: function (span) {
+        const frame = this.getGraphFrame();
+        const end = this.graph ? this.graph.now : Date.now();
+        const start = end - span;
+        const points = (this.graph ? this.graph.power : []).filter(([time]) => time >= start);
+
+        const values = points.map(([, watt]) => watt);
+        const ticks = this.getTicks(Math.min(0, ...values), Math.max(0, ...values), 100);
+        const low = ticks[0];
+        const high = ticks[ticks.length - 1];
+        const x = time => frame.left + (frame.right - frame.left) * (time - start) / span;
+        const y = watt => frame.bottom - (frame.bottom - frame.top) * (watt - low) / (high - low);
+        const axes = this.drawAxes(frame, ticks, y, tick => this.formatNumber(tick),
+            [start, start + span / 2, end].map(time => this.formatTime(time)));
+
+        // Interrupt the line where measurements are missing
+        const maxGap = Math.max(60000, 3 * this.config.updateInterval, 3 * span / 240);
+        const segments = [];
+        points.forEach((point, i) => {
+            if (i === 0 || point[0] - points[i - 1][0] > maxGap) segments.push([]);
+            segments[segments.length - 1].push(point);
+        });
+
+        const zero = y(0);
+        let line = "";
+        let area = "";
+        segments.forEach(segment => {
+            const path = segment.map(([time, watt]) => `${x(time).toFixed(1)},${y(watt).toFixed(1)}`).join("L");
+            line += `M${path}${segment.length === 1 ? "h0" : ""}`;
+            area += `M${x(segment[0][0]).toFixed(1)},${zero}L${path}L${x(segment[segment.length - 1][0]).toFixed(1)},${zero}Z`;
+        });
+
+        // The same line is drawn twice: clipped above zero (import) and below zero (injection)
+        const half = (name, top, height) => `
+            <clipPath id="${this.identifier}-${name}"><rect x="0" y="${top}" width="${frame.width}" height="${Math.max(0, height)}"/></clipPath>
+            <g class="mhw-${name}" clip-path="url(#${this.identifier}-${name})"><path class="mhw-area" d="${area}"/><path class="mhw-line" d="${line}"/></g>`;
+
+        let marks = "";
+        if (points.length > 0) {
+            const [time, watt] = points[points.length - 1];
+            marks = half("import", 0, zero + (low === 0 ? 2 : 0))
+                + half("export", zero, frame.height - zero)
+                + `<circle class="mhw-dot ${watt < 0 ? "mhw-dot-export" : "mhw-dot-import"}" cx="${x(time)}" cy="${y(watt)}" r="5"/>`;
+        }
+        return this.wrapSvg(frame, axes + marks, points.length === 0);
+    },
+
+    drawGasSvg: function (hours) {
+        const frame = this.getGraphFrame();
+        const hour = 60 * 60 * 1000;
+        const currentHour = Math.floor((this.graph ? this.graph.now : Date.now()) / hour) * hour;
+        const start = currentHour - (hours - 1) * hour;
+        const bars = (this.graph ? this.graph.gas : []).filter(([time]) => time >= start && time <= currentHour);
+
+        const ticks = this.getTicks(0, Math.max(0, ...bars.map(([, m3]) => m3)), 0.1);
+        const high = ticks[ticks.length - 1];
+        const slot = (frame.right - frame.left) / hours;
+        const barWidth = Math.min(24, Math.max(1, slot - 2));
+        const y = m3 => frame.bottom - (frame.bottom - frame.top) * m3 / high;
+        const axes = this.drawAxes(frame, ticks, y, tick => this.formatNumber(tick, { maximumFractionDigits: 3 }),
+            [start, start + hours * hour / 2, currentHour + hour].map(time => this.formatTime(time)));
+
+        const marks = bars.filter(([, m3]) => m3 > 0).map(([time, m3]) => {
+            const left = frame.left + slot * (time - start) / hour + (slot - barWidth) / 2;
+            const height = frame.bottom - y(m3);
+            const radius = Math.min(4, barWidth / 2, height);
+            return `<path class="mhw-bar" d="M${left},${frame.bottom}v${radius - height}q0,${-radius} ${radius},${-radius}`
+                + `h${barWidth - 2 * radius}q${radius},0 ${radius},${radius}v${height - radius}z"/>`;
+        }).join("");
+        return this.wrapSvg(frame, axes + marks, bars.length === 0);
     },
 
     addPowerRows: function (table, data) {
@@ -359,7 +561,7 @@ Module.register('MMM-MyHomeWizard', {
     },
 
     getMHW_P1: function (retry = this.config.retryCount) {
-        this.sendSocketNotification('GET_MHWP1', { url: this.urlP1, retry });
+        this.sendSocketNotification('GET_MHWP1', { url: this.urlP1, retry, graphMinutes: this.getGraphSpan().minutes });
     },
 
     getMHW_WM: function (retry = this.config.retryCount) {
@@ -390,6 +592,10 @@ Module.register('MMM-MyHomeWizard', {
 
     socketNotificationReceived: function (notification, payload) {
         switch (notification) {
+            case "MHWP1_GRAPH":
+                // Drawn on the DOM update that follows MHWP1_RESULT
+                if (payload.url === this.urlP1) this.graph = payload;
+                break;
             case "MHWP1_RESULT":
                 this.processMHW_P1(payload);
                 break;

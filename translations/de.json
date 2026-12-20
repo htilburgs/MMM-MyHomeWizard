@@ -12,5 +12,11 @@
     "Voltage": "Spannung",
     "Wifi_P1": "WiFi P1",
     "Wifi_WM": "WiFi Wasserzähler",
-    "Fail_Pwr": "Stromausfall"
+    "Fail_Pwr": "Stromausfall",
+    "Graph_Power": "Aktuelle Leistung",
+    "Graph_Gas": "Gasverbrauch",
+    "Graph_Import": "Bezug",
+    "Graph_Export": "Einspeisung",
+    "Graph_Gas_Per_Hour": "m³ pro Stunde",
+    "Graph_Collecting": "Daten werden gesammelt…"
 }
