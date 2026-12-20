@@ -12,5 +12,11 @@
   "Current_Wtr": "Eau actuelle",
   "Total_Wtr": "Eau totale",
   "Wifi_WM": "Wifi compteur d'eau",
-  "Last_Update": "Dernière mise à jour"
+  "Last_Update": "Dernière mise à jour",
+  "Graph_Power": "Puissance actuelle",
+  "Graph_Gas": "Consommation de gaz",
+  "Graph_Import": "Prélèvement",
+  "Graph_Export": "Injection",
+  "Graph_Gas_Per_Hour": "m³ par heure",
+  "Graph_Collecting": "Collecte des données…"
 }

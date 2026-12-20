@@ -60,6 +60,13 @@ Add the module to your modules array in your config.js.
 		currentWater: false,       	// show current water usage
 		currentVoltage: true,     	// compact 3-fase, auto detection
 
+		// Graphs
+		showPowerGraph: true,		// Live electricity graph, shows consumption and injection
+		showGasGraph: true,			// Gas graph, usage per hour
+		powerGraphMinutes: 60,		// Time span of the electricity graph (minutes)
+		gasGraphHours: 24,			// Time span of the gas graph (hours)
+		showDetails: false,			// Also show the P1 text rows (totals, deltas, voltage, wifi)
+
 		// Deltaws
         showDeltaPower: true,		// Show Delta between History and Current data (Power)
         showDeltaGas: true,			// Show Delta between History and Current data (Gas)
@@ -82,6 +89,12 @@ So this is not a bug, but as designed!*
 **Power Failures** are the number of power failures detected by the P1 meter <br />
 **WiFi P1 / Water meter** is the current WiFi Strenght
 
+## Graphs
+**Electricity** shows the current power and a live line. Above zero (blue) you take power from the grid, below zero (green) you inject power into the grid. <br />
+**Gas** shows the current usage (m³/h) and one bar per hour. A gas meter only sends a new reading every 5 minutes or every hour (depending on your meter), so this graph can't move faster than that. <br />
+The graphs fill up from the moment the module runs. The data is kept in `graph_data.json`, so it survives a restart. <br />
+By default the graphs replace the P1 text rows. Use `showDetails: true` to show those rows as well; the options for those rows (like `currentPower`, `currentVoltage` and `showDeltaPower`) only work in that case.
+
 ## Module configuration
 Here is the documentation of options for the modules configuration
 
@@ -100,6 +113,11 @@ Here is the documentation of options for the modules configuration
 | ` showDeltaPower` 	| Show Delta between History and Current data (Power)<br /><br />**True/False**<br />Default: `true`
 | ` showDeltaGas`   	| Show Delta between History and Current data (Gas)<br /><br />**True/False**<br />Default: `true`
 | ` showDeltaWater` 	| Show Delta between History and Current data (Water)<br /><br />**True/False**<br />Default: `false`
+| `showPowerGraph`		| Show the live electricity graph<br /><br />**True/False**<br />Default: `true`
+| `showGasGraph`		| Show the gas graph (also needs `showGas`)<br /><br />**True/False**<br />Default: `true`
+| `powerGraphMinutes`	| Time span of the electricity graph in minutes (5 - 1440)<br /><br />**Number**<br />Default: `60`
+| `gasGraphHours`		| Time span of the gas graph in hours (2 - 168)<br /><br />**Number**<br />Default: `24`
+| `showDetails`			| Show the P1 text rows below the graphs<br /><br />**True/False**<br />Default: `false`
 
 ## Versions
 #### v2.0.1 (28-02-2026)

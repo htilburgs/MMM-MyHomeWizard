@@ -14,5 +14,11 @@
   "Delta": "Since last update",
   "Delta_Pwr": "Delta Power",
   "Delta_Wtr": "Delta Water",
-  "Delta_Gas": "Delta Gas"
+  "Delta_Gas": "Delta Gas",
+  "Graph_Power": "Current power",
+  "Graph_Gas": "Gas usage",
+  "Graph_Import": "Consumption",
+  "Graph_Export": "Injection",
+  "Graph_Gas_Per_Hour": "m³ per hour",
+  "Graph_Collecting": "Collecting data…"
 }
