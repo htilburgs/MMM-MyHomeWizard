@@ -64,6 +64,8 @@ Add the module to your modules array in your config.js.
 		showPowerGraph: true,		// Live electricity graph, shows consumption and injection
 		showGasGraph: true,			// Gas graph, usage per hour
 		powerGraphMinutes: 60,		// Time span of the electricity graph (minutes)
+		showQuarterPower: true,		// Dark blue line with the average power per quarter of an hour
+		quarterPowerLimit: 4.5,		// Orange warning above this quarter average (kW), 0 = no warning
 		gasGraphHours: 24,			// Time span of the gas graph (hours)
 		showDetails: false,			// Also show the P1 text rows (totals, deltas, voltage, wifi)
 
@@ -91,6 +93,7 @@ So this is not a bug, but as designed!*
 
 ## Graphs
 **Electricity** shows the current power and a live line. Above zero (blue) you take power from the grid, below zero (green) you inject power into the grid. <br />
+The **dark blue line** is the average consumption per quarter of an hour (:00, :15, :30, :45), as used for the Belgian capacity tariff. Injection counts as zero. The current quarter shows the average so far, so it still moves. When a quarter average is above `quarterPowerLimit`, that part of the graph turns orange. The limit itself is a dashed orange line, visible as soon as it fits in the graph. <br />
 **Gas** shows the current usage (m³/h) and one bar per hour. A gas meter only sends a new reading every 5 minutes or every hour (depending on your meter), so this graph can't move faster than that. <br />
 The graphs fill up from the moment the module runs. The data is kept in `graph_data.json`, so it survives a restart. <br />
 By default the graphs replace the P1 text rows. Use `showDetails: true` to show those rows as well; the options for those rows (like `currentPower`, `currentVoltage` and `showDeltaPower`) only work in that case.
@@ -116,6 +119,8 @@ Here is the documentation of options for the modules configuration
 | `showPowerGraph`		| Show the live electricity graph<br /><br />**True/False**<br />Default: `true`
 | `showGasGraph`		| Show the gas graph (also needs `showGas`)<br /><br />**True/False**<br />Default: `true`
 | `powerGraphMinutes`	| Time span of the electricity graph in minutes (5 - 1440)<br /><br />**Number**<br />Default: `60`
+| `showQuarterPower`	| Show the average power per quarter of an hour as a dark blue line in the electricity graph<br /><br />**True/False**<br />Default: `true`
+| `quarterPowerLimit`	| Show the graph in orange when a quarter average is above this value (in kW). Use `0` for no warning<br /><br />**Number**<br />Default: `4.5`
 | `gasGraphHours`		| Time span of the gas graph in hours (2 - 168)<br /><br />**Number**<br />Default: `24`
 | `showDetails`			| Show the P1 text rows below the graphs<br /><br />**True/False**<br />Default: `false`
 

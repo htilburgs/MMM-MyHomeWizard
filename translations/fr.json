@@ -17,6 +17,7 @@
   "Graph_Gas": "Consommation de gaz",
   "Graph_Import": "Prélèvement",
   "Graph_Export": "Injection",
+  "Graph_Quarter": "Quart d'heure",
   "Graph_Gas_Per_Hour": "m³ par heure",
   "Graph_Collecting": "Collecte des données…"
 }

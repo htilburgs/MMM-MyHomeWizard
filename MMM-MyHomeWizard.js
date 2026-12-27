@@ -22,6 +22,8 @@ Module.register('MMM-MyHomeWizard', {
         showPowerGraph: true,       // Live electricity graph (consumption / injection)
         showGasGraph: true,         // Gas graph, usage per hour
         powerGraphMinutes: 60,      // Time span of the electricity graph
+        showQuarterPower: true,     // Average power per quarter of an hour in the electricity graph
+        quarterPowerLimit: 4.5,     // Warn in orange above this quarter average (kW), 0 = no warning
         gasGraphHours: 24,          // Time span of the gas graph
         showDetails: false          // Show the P1 text rows (totals, deltas, voltage, wifi)
     },
@@ -190,6 +192,7 @@ Module.register('MMM-MyHomeWizard', {
         const known = Number.isFinite(power);
         const injecting = known && Math.round(power) < 0;
         const minutes = this.getGraphSpan().minutes;
+        const quarter = this.getQuarters().find(({ start, end }) => this.graph.now >= start && this.graph.now < end);
 
         return this.createGraphBlock({
             type: "power",
@@ -202,6 +205,8 @@ Module.register('MMM-MyHomeWizard', {
                 + `${this.translate(injecting ? "Graph_Export" : "Graph_Import")}</span>`,
             legend: `<span><i class="mhw-key mhw-key-import"></i>${this.translate("Graph_Import")}</span>`
                 + `<span><i class="mhw-key mhw-key-export"></i>${this.translate("Graph_Export")}</span>`
+                + (!this.config.showQuarterPower ? "" : `<span class="${quarter?.over ? "mhw-quarter-over" : ""}"><i class="mhw-key mhw-key-quarter"></i>`
+                    + `${this.translate("Graph_Quarter")}${quarter ? ` ${this.formatNumber(quarter.watt / 1000, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} kW` : ""}</span>`)
                 + `<span class="mhw-graph-span">${minutes} min</span>`,
             svg: this.drawPowerSvg(minutes * 60 * 1000)
         });
@@ -220,6 +225,19 @@ Module.register('MMM-MyHomeWizard', {
             legend: `<span>${this.translate("Graph_Gas_Per_Hour")}</span><span class="mhw-graph-span">${hours} h</span>`,
             svg: this.drawGasSvg(hours)
         });
+    },
+
+    // Limit for the quarter average in watt, or Infinity when there is no limit
+    getQuarterLimit: function () {
+        const limit = Number(this.config.quarterPowerLimit) * 1000;
+        return limit > 0 ? limit : Infinity;
+    },
+
+    // Average power per quarter of an hour; the current quarter is the average so far
+    getQuarters: function () {
+        if (!this.config.showQuarterPower || !this.graph?.quarters) return [];
+        const limit = this.getQuarterLimit();
+        return this.graph.quarters.map(([start, watt]) => ({ start, end: start + 15 * 60 * 1000, watt, over: watt > limit }));
     },
 
     // Graph time spans from the config, limited to sane values
@@ -286,8 +304,11 @@ Module.register('MMM-MyHomeWizard', {
         const end = this.graph ? this.graph.now : Date.now();
         const start = end - span;
         const points = (this.graph ? this.graph.power : []).filter(([time]) => time >= start);
+        const quarters = this.getQuarters()
+            .filter(quarter => quarter.end > start && quarter.start < end)
+            .map(quarter => ({ ...quarter, start: Math.max(start, quarter.start), end: Math.min(end, quarter.end) }));
 
-        const values = points.map(([, watt]) => watt);
+        const values = [...points, ...quarters.map(({ start, watt }) => [start, watt])].map(([, watt]) => watt);
         const ticks = this.getTicks(Math.min(0, ...values), Math.max(0, ...values), 100);
         const low = ticks[0];
         const high = ticks[ticks.length - 1];
@@ -313,19 +334,49 @@ Module.register('MMM-MyHomeWizard', {
             area += `M${x(segment[0][0]).toFixed(1)},${zero}L${path}L${x(segment[segment.length - 1][0]).toFixed(1)},${zero}Z`;
         });
 
-        // The same line is drawn twice: clipped above zero (import) and below zero (injection)
-        const half = (name, top, height) => `
-            <clipPath id="${this.identifier}-${name}"><rect x="0" y="${top}" width="${frame.width}" height="${Math.max(0, height)}"/></clipPath>
+        // Split the width in parts with a quarter average below and above the limit
+        const normal = [];
+        const over = [];
+        let edge = 0;
+        quarters.filter(quarter => quarter.over).forEach(quarter => {
+            const right = quarter.end === end ? frame.width : x(quarter.end);
+            normal.push([edge, x(quarter.start)]);
+            over.push([x(quarter.start), right]);
+            edge = right;
+        });
+        normal.push([edge, frame.width]);
+
+        // The same line is drawn more than once, each time clipped to another part of the graph:
+        // above zero (import), above zero in a quarter over the limit (over) and below zero (injection)
+        const half = (name, top, height, parts = [[0, frame.width]]) => `
+            <clipPath id="${this.identifier}-${name}">${parts.map(([left, right]) =>
+                `<rect x="${left}" y="${top}" width="${Math.max(0, right - left)}" height="${Math.max(0, height)}"/>`).join("")}</clipPath>
             <g class="mhw-${name}" clip-path="url(#${this.identifier}-${name})"><path class="mhw-area" d="${area}"/><path class="mhw-line" d="${line}"/></g>`;
 
         let marks = "";
         if (points.length > 0) {
             const [time, watt] = points[points.length - 1];
-            marks = half("import", 0, zero + (low === 0 ? 2 : 0))
+            const top = zero + (low === 0 ? 2 : 0);
+            const dot = watt < 0 ? "export" : over.length > 0 && edge === frame.width ? "over" : "import";
+            marks = half("import", 0, top, normal)
+                + (over.length > 0 ? half("over", 0, top, over) : "")
                 + half("export", zero, frame.height - zero)
-                + `<circle class="mhw-dot ${watt < 0 ? "mhw-dot-export" : "mhw-dot-import"}" cx="${x(time)}" cy="${y(watt)}" r="5"/>`;
+                + this.drawQuarters(frame, quarters, high, x, y)
+                + `<circle class="mhw-dot mhw-dot-${dot}" cx="${x(time)}" cy="${y(watt)}" r="5"/>`;
         }
         return this.wrapSvg(frame, axes + marks, points.length === 0);
+    },
+
+    // Stepped line with the quarter averages, and the limit as soon as it fits in the graph
+    drawQuarters: function (frame, quarters, high, x, y) {
+        const limit = this.getQuarterLimit();
+        const line = quarters.map(({ start, end, watt }, i) => {
+            const connected = i > 0 && quarters[i - 1].end === start;
+            return `${connected ? "L" : "M"}${x(start).toFixed(1)},${y(watt).toFixed(1)}H${x(end).toFixed(1)}`;
+        }).join("");
+        return (quarters.length > 0 && limit <= high
+            ? `<line class="mhw-limit" x1="${frame.left}" x2="${frame.right}" y1="${y(limit)}" y2="${y(limit)}"/>` : "")
+            + (line ? `<path class="mhw-quarter" d="${line}"/>` : "");
     },
 
     drawGasSvg: function (hours) {

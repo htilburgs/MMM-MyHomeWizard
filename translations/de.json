@@ -17,6 +17,7 @@
     "Graph_Gas": "Gasverbrauch",
     "Graph_Import": "Bezug",
     "Graph_Export": "Einspeisung",
+    "Graph_Quarter": "Viertelstunde",
     "Graph_Gas_Per_Hour": "m³ pro Stunde",
     "Graph_Collecting": "Daten werden gesammelt…"
 }

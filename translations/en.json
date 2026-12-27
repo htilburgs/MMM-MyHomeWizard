@@ -19,6 +19,7 @@
   "Graph_Gas": "Gas usage",
   "Graph_Import": "Consumption",
   "Graph_Export": "Injection",
+  "Graph_Quarter": "Quarter-hour",
   "Graph_Gas_Per_Hour": "m³ per hour",
   "Graph_Collecting": "Collecting data…"
 }

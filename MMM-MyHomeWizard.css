@@ -266,6 +266,8 @@ Pick your color, copy and paste the HEX number. Example - #62FF00 = bright green
 .mhw-graphs {
      --mhw-import: #3987e5;      /* Electricity taken from the grid */
      --mhw-export: #199e70;      /* Electricity injected into the grid */
+     --mhw-quarter: #1f3fd1;     /* Average power per quarter of an hour */
+     --mhw-over: #ffa31a;        /* Quarter average above the limit */
      --mhw-gas: #d95926;         /* Gas usage */
      max-width: 100%;
      font-size: 20px;
@@ -348,7 +350,23 @@ Pick your color, copy and paste the HEX number. Example - #62FF00 = bright green
 .mhw-export .mhw-line { stroke: var(--mhw-export); }
 .mhw-import .mhw-area, .mhw-dot-import { fill: var(--mhw-import); }
 .mhw-export .mhw-area, .mhw-dot-export { fill: var(--mhw-export); }
+.mhw-over .mhw-line { stroke: var(--mhw-over); }
+.mhw-over .mhw-area, .mhw-dot-over { fill: var(--mhw-over); }
+.mhw-over .mhw-area { opacity: 0.45; }
 .mhw-bar { fill: var(--mhw-gas); }
+
+.mhw-quarter {
+     fill: none;
+     stroke: var(--mhw-quarter);
+     stroke-width: 2.5;
+     stroke-linejoin: round;
+}
+
+.mhw-limit {
+     stroke: var(--mhw-over);
+     stroke-width: 1.5;
+     stroke-dasharray: 6 5;
+}
 
 .mhw-dot {
      stroke: black;
@@ -357,7 +375,8 @@ Pick your color, copy and paste the HEX number. Example - #62FF00 = bright green
 
 .mhw-graph-legend {
      display: flex;
-     gap: 16px;
+     flex-wrap: wrap;
+     gap: 0 16px;
      font-size: 14px;
      line-height: 20px;
      color: #999;
@@ -377,3 +396,5 @@ Pick your color, copy and paste the HEX number. Example - #62FF00 = bright green
 
 .mhw-key-import { background: var(--mhw-import); }
 .mhw-key-export { background: var(--mhw-export); }
+.mhw-key-quarter { background: var(--mhw-quarter); }
+.mhw-quarter-over { color: var(--mhw-over); }

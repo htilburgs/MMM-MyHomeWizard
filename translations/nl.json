@@ -19,6 +19,7 @@
   "Graph_Gas": "Gasverbruik",
   "Graph_Import": "Afname",
   "Graph_Export": "Injectie",
+  "Graph_Quarter": "Kwartier",
   "Graph_Gas_Per_Hour": "m³ per uur",
   "Graph_Collecting": "Gegevens verzamelen…"
 }

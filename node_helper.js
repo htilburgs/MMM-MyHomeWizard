@@ -6,6 +6,8 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const GRAPH_POINTS = 240;        // Maximum number of points in the power graph
 const GAS_KEEP = 7 * 24 * HOUR;  // Gas usage per hour is kept for a week
+const QUARTER = 15 * MINUTE;
+const QUARTER_KEEP = 25 * HOUR;  // Covers the longest power graph (24 hours)
 const GRAPH_SAVE_INTERVAL = 5 * MINUTE;
 
 module.exports = NodeHelper.create({
@@ -63,6 +65,7 @@ module.exports = NodeHelper.create({
         if (!this.graphs) this.loadGraphs();
         const graph = this.graphs[url] ??= { power: [], gas: {}, gasLast: null, gasRate: null };
 
+        this.addQuarterSample(graph, data.active_power_w, now);
         this.addPowerSample(graph, data.active_power_w, minutes * MINUTE, now);
         this.addGasReading(graph, data, now);
         if (now - this.graphsSavedAt >= GRAPH_SAVE_INTERVAL) this.saveGraphs();
@@ -72,6 +75,9 @@ module.exports = NodeHelper.create({
             url,
             now,
             power: graph.power.map(([, sum, count, last]) => [last, sum / count]),
+            quarters: Object.entries(graph.quarters)
+                .map(([start, [sum, count]]) => [Number(start), sum / count])
+                .sort((a, b) => a[0] - b[0]),
             gas: Object.entries(graph.gas).map(([hour, m3]) => [Number(hour), m3]),
             gasRate: gasIsRecent ? graph.gasRate : null
         });
@@ -91,6 +97,28 @@ module.exports = NodeHelper.create({
             latest[3] = now;
         } else {
             graph.power.push([slot, watt, 1, now]);
+        }
+    },
+
+    // Average consumption per quarter of an hour, on the clock (:00, :15, :30, :45).
+    // Injection counts as zero, because the capacity tariff only looks at consumption.
+    // Must run before addPowerSample, so a new sample is not counted twice.
+    addQuarterSample: function (graph, watt, now) {
+        const add = (time, sum, count) => {
+            const quarter = graph.quarters[Math.floor(time / QUARTER) * QUARTER] ??= [0, 0];
+            quarter[0] += Math.max(0, sum);
+            quarter[1] += count;
+        };
+
+        if (!graph.quarters) {
+            // Data saved by an older version: start from the points in the power graph
+            graph.quarters = {};
+            graph.power.forEach(([, sum, count, last]) => add(last, sum, count));
+        }
+        if (Number.isFinite(watt)) add(now, watt, 1);
+
+        for (const start of Object.keys(graph.quarters)) {
+            if (Number(start) < now - QUARTER_KEEP || Number(start) > now) delete graph.quarters[start];
         }
     },
 
