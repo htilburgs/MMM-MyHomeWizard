@@ -125,6 +125,9 @@ Here is the documentation of options for the modules configuration
 | `showDetails`			| Show the P1 text rows below the graphs<br /><br />**True/False**<br />Default: `false`
 
 ## Versions
+#### v2.1.0 (28-12-2026)
+* Add support for Graphics, with thanks to BPere
+
 #### v2.0.1 (28-02-2026)
 * Add option currentVoltage for 3-phase usage
 
@@ -134,7 +137,7 @@ Here is the documentation of options for the modules configuration
 #### v1.0.1 (29-12-2024)
 * Add option ShowGas
 
-#### v1.0.0 (26-11-2024-: Initial version)
+#### v1.0.0 (26-11-2024: Initial version)
 
 ## License
 ### The MIT License (MIT)
